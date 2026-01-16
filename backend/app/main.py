@@ -340,6 +340,180 @@ async def extract_fields(request: ExtractionRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.post("/api/extract-fields")
+async def extract_fields_alias(request: ExtractionRequest):
+    """
+    别名端点：提取结构化字段
+    与 /api/extract 功能相同，用于前端兼容性
+
+    Args:
+        request: Extraction request with OCR results
+
+    Returns:
+        Extracted fields
+    """
+    return await extract_fields(request)
+
+
+@app.post("/api/check-compliance")
+async def check_compliance(request: dict):
+    """
+    检查字段合规性
+
+    Args:
+        request: 包含提取字段的字典
+
+    Returns:
+        合规检查结果和问题列表
+    """
+    if not rule_engine:
+        raise HTTPException(status_code=503, detail="Rule engine not available")
+
+    try:
+        # 评估字段
+        issues = rule_engine.evaluate(request)
+
+        return {
+            "success": True,
+            "fields": request,
+            "issues": [issue.dict() if hasattr(issue, 'dict') else issue for issue in issues],
+            "issue_count": len(issues),
+            "compliance_status": "compliant" if len(issues) == 0 else "non_compliant",
+        }
+
+    except Exception as e:
+        logger.error(f"Compliance check error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# 存储处理结果（生产环境应使用数据库或缓存）
+_process_results = {}
+
+
+@app.post("/api/process-label")
+async def process_label(file: UploadFile = File(...)):
+    """
+    完整处理流程：上传图片 -> OCR -> 字段提取 -> 合规检查
+
+    Args:
+        file: 上传的图片文件
+
+    Returns:
+        完整的处理结果，包含 OCR、提取字段、合规检查
+    """
+    import uuid
+    import shutil
+    import tempfile
+
+    task_id = str(uuid.uuid4())[:8]
+
+    try:
+        logger.info(f"处理标签: {file.filename} (task_id: {task_id})")
+
+        # 保存临时文件
+        temp_dir = tempfile.gettempdir()
+        temp_path = f"{temp_dir}/{task_id}_{file.filename}"
+
+        with open(temp_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+
+        # Step 1: OCR
+        ocr_service = get_ocr_service(use_gpu=False, lang="ch")
+        ocr_results = await ocr_service.ocr_image(image_path=temp_path, preprocess=True)
+
+        if ocr_results is None:
+            raise HTTPException(status_code=400, detail="OCR 识别失败")
+
+        # Step 2: 字段提取
+        field_extractor = get_field_extractor()
+        extracted_fields = await field_extractor.extract_fields(ocr_results)
+
+        # Step 3: 合规检查
+        issues = []
+        if rule_engine:
+            fields_dict = {
+                "product_name": (
+                    extracted_fields.product_name.value
+                    if extracted_fields.product_name
+                    else ""
+                ),
+                "ingredients": extracted_fields.ingredients or [],
+                "allergens": extracted_fields.allergens or [],
+                "net_content": (
+                    extracted_fields.net_content.value
+                    if extracted_fields.net_content
+                    else ""
+                ),
+                "production_date": (
+                    extracted_fields.production_date.value
+                    if extracted_fields.production_date
+                    else ""
+                ),
+                "expiration_date": (
+                    extracted_fields.expiration_date.value
+                    if extracted_fields.expiration_date
+                    else ""
+                ),
+            }
+            issues = rule_engine.evaluate(fields_dict)
+
+        result = {
+            "task_id": task_id,
+            "success": True,
+            "filename": file.filename,
+            "ocr_results": [
+                {
+                    "text": text,
+                    "confidence": confidence,
+                    "bbox": bbox,
+                }
+                for text, confidence, bbox in ocr_results
+            ],
+            "extracted_fields": extracted_fields.dict() if hasattr(extracted_fields, "dict") else extracted_fields,
+            "issues": [issue.dict() if hasattr(issue, "dict") else issue for issue in issues],
+            "issue_count": len(issues),
+            "compliance_status": "compliant" if len(issues) == 0 else "non_compliant",
+            "timestamp": datetime.now().isoformat(),
+        }
+
+        # 保存结果到内存
+        _process_results[task_id] = result
+
+        logger.info(f"处理完成: {task_id}, 问题数: {len(issues)}")
+
+        return result
+
+    except Exception as e:
+        logger.error(f"标签处理错误 ({task_id}): {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        # 清理临时文件
+        try:
+            import os
+
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+        except Exception as e:
+            logger.warning(f"无法删除临时文件: {e}")
+
+
+@app.get("/api/process-result/{task_id}")
+async def get_process_result(task_id: str):
+    """
+    获取处理结果
+
+    Args:
+        task_id: 任务 ID
+
+    Returns:
+        之前保存的处理结果
+    """
+    if task_id not in _process_results:
+        raise HTTPException(status_code=404, detail=f"任务 {task_id} 未找到")
+
+    return _process_results[task_id]
+
+
 @app.post("/api/process-complete")
 async def process_complete(request: OCRRequest):
     """
