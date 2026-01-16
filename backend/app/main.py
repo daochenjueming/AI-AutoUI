@@ -28,6 +28,8 @@ from services.llm.azure_adapter import AzureAdapter
 from services.llm.baidu_adapter import BaiduAdapter
 from services.ocr_service import get_ocr_service
 from services.field_extractor import get_field_extractor
+from services.auth_service import get_activation_service
+from services.database import get_database_service
 
 # Initialize FastAPI application
 app = FastAPI(
@@ -459,6 +461,134 @@ async def root():
         "docs": "/docs",
         "health": "/api/health",
     }
+
+
+@app.get("/api/stats")
+async def get_statistics():
+    """
+    Get application statistics
+
+    Returns statistics about processing, issues, etc.
+    """
+    try:
+        db = get_database_service()
+        stats = db.get_statistics()
+        return {
+            "success": True,
+            "statistics": stats,
+        }
+    except Exception as e:
+        logger.error(f"Failed to get statistics: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/audit-logs")
+async def get_audit_logs(
+    action: Optional[str] = None,
+    limit: int = 100,
+    offset: int = 0,
+):
+    """
+    Get audit logs
+
+    Args:
+        action: Filter by action type
+        limit: Maximum records to return
+        offset: Skip first N records
+
+    Returns:
+        List of audit logs
+    """
+    try:
+        db = get_database_service()
+        logs = db.get_audit_logs(action=action, limit=limit, offset=offset)
+        return {
+            "success": True,
+            "count": len(logs),
+            "logs": [
+                {
+                    "id": log.id,
+                    "timestamp": log.timestamp.isoformat(),
+                    "action": log.action,
+                    "image_path": log.image_path,
+                    "issue_count": log.issue_count,
+                    "critical_count": log.critical_count,
+                    "warning_count": log.warning_count,
+                    "processing_time_ms": log.processing_time_ms,
+                }
+                for log in logs
+            ],
+        }
+    except Exception as e:
+        logger.error(f"Failed to get audit logs: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/activation/status")
+async def get_activation_status():
+    """
+    Get application activation status
+
+    Returns:
+        Activation status information
+    """
+    try:
+        auth_service = get_activation_service()
+        status = auth_service.get_activation_status()
+        return {
+            "success": True,
+            "status": status,
+        }
+    except Exception as e:
+        logger.error(f"Failed to get activation status: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/activation/activate")
+async def activate_app(request: ActivationRequest):
+    """
+    Activate application with code
+
+    Args:
+        request: Activation request with code
+
+    Returns:
+        Activation result
+    """
+    if not request.activation_code:
+        raise HTTPException(status_code=400, detail="Activation code is required")
+
+    try:
+        auth_service = get_activation_service()
+        
+        # In production, validate against a real activation service
+        # For now, accept any code with valid format
+        if len(request.activation_code) < 10:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid activation code format",
+            )
+
+        # Save activation (simplified - in production, use proper validation)
+        success = auth_service.activate_application(
+            activation_code=request.activation_code,
+            license_key="demo-key",  # Use actual license key in production
+            duration_days=365,
+        )
+
+        if success:
+            logger.info("Application activated successfully")
+            return ActivationResponse(
+                success=True,
+                message="Application activated successfully",
+                expires_at=None,
+            )
+        else:
+            raise HTTPException(status_code=400, detail="Activation failed")
+
+    except Exception as e:
+        logger.error(f"Activation error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # Error handlers
