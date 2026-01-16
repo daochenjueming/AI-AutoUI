@@ -1,0 +1,96 @@
+{
+  "name": "ai-autoui-frontend",
+  "version": "0.1.0",
+  "description": "Electron UI for AI-AutoUI - Enterprise Food Label Review Assistant",
+  "main": "electron/main.js",
+  "homepage": "./",
+  "author": "AI-AutoUI Team",
+  "license": "Proprietary",
+  "scripts": {
+    "dev": "concurrently \"react-scripts start\" \"wait-on http://localhost:3000 && electron .\"",
+    "build": "react-scripts build",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject",
+    "electron": "electron .",
+    "electron-dev": "ELECTRON_START_URL=http://localhost:3000 electron .",
+    "dist": "npm run build && electron-builder",
+    "pack": "electron-builder --dir",
+    "prestart": "node scripts/check-backend.js"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "electron-squirrel-startup": "^1.1.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.20.0",
+    "classnames": "^2.3.2",
+    "antd": "^5.11.0",
+    "@ant-design/icons": "^5.2.6",
+    "zustand": "^4.4.0",
+    "react-dropzone": "^14.2.3"
+  },
+  "devDependencies": {
+    "electron": "^27.0.0",
+    "electron-builder": "^24.6.4",
+    "react-scripts": "5.0.1",
+    "wait-on": "^7.1.0",
+    "concurrently": "^8.2.2",
+    "sass": "^1.70.0"
+  },
+  "build": {
+    "appId": "com.ai-autoui.app",
+    "productName": "AI-AutoUI",
+    "files": [
+      "build/**/*",
+      "electron/main.js",
+      "electron/preload.js",
+      "node_modules/**/*"
+    ],
+    "directories": {
+      "buildResources": "public"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "certificateFile": null,
+      "certificatePassword": null,
+      "signingHashAlgorithms": [
+        "sha256"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI-AutoUI"
+    }
+  },
+  "eslintConfig": {
+    "extends": "react-app"
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  }
+}

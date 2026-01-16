@@ -26,7 +26,7 @@ def setup_logging():
         str(log_file),
         format="{time:YYYY-MM-DD HH:mm:ss} | {level: <8} | {name}:{function}:{line} - {message}",
         level=settings.log_level,
-        rotation=f"{settings.max_log_file_size} bytes",
+        rotation="500 MB",  # Changed from f"{settings.max_log_file_size} bytes"
         retention=settings.backup_log_count,
     )
 

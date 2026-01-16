@@ -12,6 +12,8 @@
 - 🗂️ **[项目结构说明](docs/PROJECT_STRUCTURE.md)** - 目录组织与文件清单
 - 🚀 **[优先级 1 实现报告](IMPLEMENTATION_REPORT.md)** - 核心后端服务完成
 - 🎯 **[优先级 2-3 实现报告](IMPLEMENTATION_P2-3.md)** - OCR、字段提取、激活系统完成
+- 💻 **[前端开发完成报告](FRONTEND_REPORT.md)** - Electron + React UI 完成
+- 🔗 **[前后端集成指南](INTEGRATION_GUIDE.md)** - 开发和部署集成步骤
 - 🎯 **[运行时流程图](docs/flows/runtime_flow.mmd)** - 应用执行流程
 - 🔄 **[开发发布流程图](docs/flows/dev_publish_flow.mmd)** - 开发周期与发布步骤
 - ⚙️ **[LLM 配置示例](docs/examples/llm_config.json)** - LLM 提供者配置参考
@@ -22,9 +24,28 @@
 
 ### 最低要求
 - Windows 10/11，CPU 四核，8GB 内存（推荐 16GB）
+- Node.js 14+（前端开发）
+- Python 3.8+（后端服务）
 - 可选：NVIDIA GPU 用于加速
 
-### 安装步骤
+### 本地开发
+
+**终端 1 - 启动后端**:
+```bash
+cd backend
+python -m uvicorn app.main:app --reload
+# 访问: http://127.0.0.1:8000
+```
+
+**终端 2 - 启动前端**:
+```bash
+cd frontend
+npm install  # 首次运行
+npm run dev
+# 自动打开 Electron 应用窗口
+```
+
+### 安装步骤（用户）
 1. 从安装包运行 Installer 完成安装
 2. 第一次启动时进行一次性激活（激活码或离线授权文件）
 3. 可选：进入"设置 → LLM 配置"配置远程/本地 LLM
@@ -45,9 +66,14 @@
 - ✅ 一次性激活系统（机器指纹、许可证管理）
 - ✅ SQLite 数据库与审计日志
 - ✅ 完整 REST API（20+ 端点）
+- ✅ Electron 桌面应用界面
+- ✅ React 组件库和 UI 系统
+- ✅ 证据展示与图片高亮
+- ✅ 跨平台文件处理
 
 **计划中**：
-- ⏳ Electron UI 界面（React 组件）
+- ⏳ 人工复核编辑界面
+- ⏳ 规则管理高级功能
 - ⏳ 交互式证据高亮与人工复核
 - ⏳ 表格检测与解析
 - ⏳ PDF/CSV/JSON 报告导出
@@ -78,8 +104,9 @@
 |------|------|------|
 | **优先级 1** | ✅ 完成 | 核心后端服务、LLM 集成、规则引擎 (2000+ 行代码) |
 | **优先级 2-3** | ✅ 完成 | OCR 服务、字段提取、激活系统、数据库 (1900+ 行代码) |
-| **优先级 2** | ⏳ 待启动 | Electron UI、React 组件、IPC 通信 |
-| **优先级 4** | 📋 计划中 | 表格解析、报表生成、企业功能 |
+| **优先级 2 (前端)** | ✅ 完成 | Electron UI、React 组件、证据展示 (1800+ 行代码) |
+| **优先级 2 (集成)** | ⏳ 待启动 | 前后端集成测试、打包发布 |
+| **优先级 4** | 📋 计划中 | 人工复核编辑、规则管理、报表生成 |
 
 ## 🔒 安全与隐私
 
