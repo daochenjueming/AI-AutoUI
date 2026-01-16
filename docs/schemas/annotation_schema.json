@@ -1,0 +1,245 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Food Label Annotation Schema",
+  "type": "object",
+  "required": ["id", "source_file", "ocr", "fields"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique identifier for this annotation record"
+    },
+    "source_file": {
+      "type": "string",
+      "description": "Original image or PDF file path"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last modification timestamp"
+    },
+    "image_metadata": {
+      "type": "object",
+      "properties": {
+        "width": {"type": "integer"},
+        "height": {"type": "integer"},
+        "dpi": {"type": "integer"},
+        "format": {"type": "string", "enum": ["jpg", "png", "pdf", "bmp"]}
+      }
+    },
+    "ocr": {
+      "type": "array",
+      "description": "Raw OCR results from PaddleOCR",
+      "items": {
+        "type": "object",
+        "required": ["text", "bbox", "confidence"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Recognized text"
+          },
+          "bbox": {
+            "type": "array",
+            "description": "Bounding box coordinates [x1, y1, x2, y2]",
+            "items": {"type": "number"},
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "OCR confidence score"
+          },
+          "language": {
+            "type": "string",
+            "default": "ch"
+          }
+        }
+      }
+    },
+    "fields": {
+      "type": "object",
+      "description": "Structured extracted fields",
+      "properties": {
+        "product_name": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string"},
+            "bbox": {"type": "array", "items": {"type": "number"}},
+            "confidence": {"type": "number"}
+          }
+        },
+        "brand": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string"},
+            "bbox": {"type": "array", "items": {"type": "number"}},
+            "confidence": {"type": "number"}
+          }
+        },
+        "manufacturer": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string"},
+            "address": {"type": "string"},
+            "bbox": {"type": "array", "items": {"type": "number"}},
+            "confidence": {"type": "number"}
+          }
+        },
+        "net_content": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string"},
+            "amount": {"type": "number"},
+            "unit": {"type": "string"},
+            "bbox": {"type": "array", "items": {"type": "number"}},
+            "confidence": {"type": "number"}
+          }
+        },
+        "production_date": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string"},
+            "date_format": {"type": "string"},
+            "bbox": {"type": "array", "items": {"type": "number"}},
+            "confidence": {"type": "number"}
+          }
+        },
+        "expiration_date": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string"},
+            "date_format": {"type": "string"},
+            "bbox": {"type": "array", "items": {"type": "number"}},
+            "confidence": {"type": "number"}
+          }
+        },
+        "ingredients": {
+          "type": "array",
+          "description": "List of ingredients with positions",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "text_segment": {"type": "string"},
+              "bbox": {"type": "array", "items": {"type": "number"}},
+              "confidence": {"type": "number"}
+            }
+          }
+        },
+        "allergens": {
+          "type": "array",
+          "description": "Detected allergens",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "category": {"type": "string"},
+              "bbox": {"type": "array", "items": {"type": "number"}},
+              "confidence": {"type": "number"}
+            }
+          }
+        },
+        "nutrition_table": {
+          "type": "array",
+          "description": "Nutrition facts entries",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "value": {"type": "number"},
+              "unit": {"type": "string"},
+              "per_100g": {"type": "boolean"},
+              "bbox": {"type": "array", "items": {"type": "number"}},
+              "confidence": {"type": "number"}
+            }
+          }
+        },
+        "storage_conditions": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string"},
+            "temperature": {"type": "string"},
+            "humidity": {"type": "string"},
+            "bbox": {"type": "array", "items": {"type": "number"}},
+            "confidence": {"type": "number"}
+          }
+        },
+        "claims": {
+          "type": "array",
+          "description": "Health/functional claims",
+          "items": {
+            "type": "object",
+            "properties": {
+              "claim_text": {"type": "string"},
+              "claim_type": {"type": "string"},
+              "bbox": {"type": "array", "items": {"type": "number"}},
+              "confidence": {"type": "number"}
+            }
+          }
+        }
+      }
+    },
+    "compliance_issues": {
+      "type": "array",
+      "description": "Detected compliance issues",
+      "items": {
+        "type": "object",
+        "properties": {
+          "issue_id": {"type": "string"},
+          "severity": {"type": "string", "enum": ["critical", "warning", "info"]},
+          "category": {"type": "string"},
+          "description": {"type": "string"},
+          "evidence_bboxes": {
+            "type": "array",
+            "items": {"type": "array", "items": {"type": "number"}}
+          },
+          "suggestion": {"type": "string"},
+          "regulation_reference": {"type": "string"}
+        }
+      }
+    },
+    "review_status": {
+      "type": "object",
+      "properties": {
+        "status": {"type": "string", "enum": ["pending", "approved", "rejected", "needs_review"]},
+        "reviewer": {"type": "string"},
+        "reviewed_at": {"type": "string", "format": "date-time"},
+        "notes": {"type": "string"}
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "processing_time_ms": {"type": "integer"},
+        "ocr_engine": {"type": "string"},
+        "ocr_model_version": {"type": "string"},
+        "llm_calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {"type": "string"},
+              "model": {"type": "string"},
+              "prompt_template": {"type": "string"},
+              "response_time_ms": {"type": "integer"},
+              "usage": {
+                "type": "object",
+                "properties": {
+                  "prompt_tokens": {"type": "integer"},
+                  "completion_tokens": {"type": "integer"},
+                  "total_tokens": {"type": "integer"}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

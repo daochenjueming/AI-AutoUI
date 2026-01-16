@@ -1,0 +1,51 @@
+name: Render Mermaid Diagrams
+
+on:
+  push:
+    paths:
+      - 'docs/flows/*.mmd'
+      - '.github/workflows/mermaid-render.yml'
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install mermaid-cli
+        run: npm install -g @mermaid-js/mermaid-cli
+
+      - name: Find and render Mermaid files
+        run: |
+          find docs/flows -name "*.mmd" -type f | while read mmd_file; do
+            png_file="${mmd_file%.mmd}.png"
+            echo "Rendering: $mmd_file -> $png_file"
+            mmdc -i "$mmd_file" -o "$png_file" -b "#ffffff" -w 1200
+          done
+
+      - name: Check for changes
+        id: verify
+        run: |
+          if git diff --quiet; then
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+          else
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+            git diff --name-only
+          fi
+
+      - name: Commit and push changes
+        if: steps.verify.outputs.has_changes == 'true'
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "Mermaid Renderer Action"
+          git add docs/flows/*.png
+          git commit -m "chore: auto-render Mermaid diagrams"
+          git push

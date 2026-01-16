@@ -1,0 +1,57 @@
+{
+  "enabled": true,
+  "default_provider": "local_ollama",
+  "providers": {
+    "openai": {
+      "type": "openai",
+      "name": "OpenAI",
+      "base_url": "https://api.openai.com/v1",
+      "model": "gpt-4o",
+      "timeout_seconds": 30
+    },
+    "azure": {
+      "type": "azure_openai",
+      "name": "Azure OpenAI",
+      "base_url": "https://<your-resource>.openai.azure.com",
+      "api_version": "2024-08-01-preview",
+      "model": "gpt-4o",
+      "timeout_seconds": 30
+    },
+    "local_ollama": {
+      "type": "local_http",
+      "name": "Ollama (Local)",
+      "base_url": "http://127.0.0.1:11434",
+      "model": "qwen2:7b",
+      "timeout_seconds": 60
+    },
+    "local_webui": {
+      "type": "local_http",
+      "name": "text-generation-webui",
+      "base_url": "http://127.0.0.1:5000",
+      "model": "your-model-name",
+      "timeout_seconds": 60
+    },
+    "baidu": {
+      "type": "baidu",
+      "name": "百度文心一言",
+      "base_url": "https://aip.baidubce.com",
+      "model": "ernie-4.0-8k-latest",
+      "timeout_seconds": 30
+    }
+  },
+  "prompt_templates": {
+    "regulation_check": "请根据以下食品标签抽取内容和证据判断是否存在合规问题。\n\n【标签字段】：{{fields}}\n\n请以 JSON 格式返回：{\"status\": \"pass|fail|warning\", \"reasons\": [], \"evidence_bboxes\": [], \"suggestion\": \"\"}",
+    "explain_claims": "请解释以下食品宣传声称是否合法合规（基于中国食品标签法规）：\n\n【声称内容】：{{claims}}\n\n请以 JSON 格式返回：{\"claim\": \"\", \"is_compliant\": true|false, \"explanation\": \"\", \"reference_regulation\": \"\"}",
+    "ingredient_extraction": "请从以下OCR识别结果中抽取完整的配料表。格式化为JSON列表。\n\n【OCR 文本】：{{ocr_text}}\n\n返回格式：{\"ingredients\": [{\"name\": \"\", \"position\": \"\"}]}"
+  },
+  "usage": {
+    "call_llm_for": ["complex_rule", "explain_claims", "ingredient_clarification"],
+    "max_tokens": 1024,
+    "temperature": 0.2
+  },
+  "logging": {
+    "log_llm_calls": true,
+    "log_level": "info",
+    "mask_sensitive_data": true
+  }
+}

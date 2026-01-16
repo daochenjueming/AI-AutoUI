@@ -1,0 +1,103 @@
+graph TD
+    A[项目启动] --> B[需求确认与样本收集]
+    B --> B1[确定目标法规<br/>GB 7718 等]
+    B --> B2[收集样本图片<br/>200+ 标签]
+    B --> B3[制定标注 Schema<br/>及合规规则]
+    B1 --> C
+    B2 --> C
+    B3 --> C
+    
+    C[技术方案选型] --> D[OCR 选择]
+    D --> D1[PaddleOCR<br/>中文优化版]
+    D1 --> E[后端框架]
+    
+    E --> E1{框架选择}
+    E1 -->|Python| E2[FastAPI + uvicorn]
+    E1 -->|Node| E3[Express/Koa]
+    
+    E2 --> E4[集成 SQLite<br/>数据库]
+    E3 --> E4
+    E4 --> F[前端框架]
+    
+    F --> F1[Electron + React]
+    F1 --> F2[设计 UI/UX]
+    F2 --> F2A[主界面布局]
+    F2 --> F2B[证据高亮展示]
+    F2 --> F2C[LLM 配置面板]
+    F2 --> F2D[设置和授权面板]
+    
+    F2A --> G[规则引擎开发]
+    F2B --> G
+    F2C --> G
+    F2D --> G
+    
+    G --> G1[JSON 规则库]
+    G1 --> G2[关键字/正则<br/>模糊匹配]
+    G2 --> H[LLM 适配层]
+    
+    H --> H1[支持多 Provider]
+    H1 --> H2[OpenAI/Azure<br/>Adapter]
+    H1 --> H3[Ollama/WebUI<br/>Adapter]
+    H1 --> H4[Baidu/HF<br/>Adapter]
+    
+    H2 --> I[激活与授权模块]
+    H3 --> I
+    H4 --> I
+    
+    I --> I1[激活码生成<br/>与验证]
+    I1 --> I2[机器指纹<br/>计算]
+    I2 --> I3[离线授权<br/>文件签名]
+    I3 --> J[端到端集成<br/>与测试]
+    
+    J --> J1[后端 API 完整性测试]
+    J1 --> J2[前后端集成测试]
+    J2 --> J3[OCR 准确率评测]
+    J3 --> J4[性能基准测试<br/>CPU/GPU]
+    J4 --> K[性能优化]
+    
+    K --> K1[Batch 处理<br/>多张图片]
+    K1 --> K2[模型缓存<br/>及预加载]
+    K2 --> K3{是否支持<br/>GPU?}
+    K3 -->|是| K4[CUDA/TensorRT<br/>集成]
+    K3 -->|否| K5[CPU 专优化]
+    
+    K4 --> L[打包与分发]
+    K5 --> L
+    
+    L --> L1[后端打包]
+    L1 --> L1A[PyInstaller<br/>单文件]
+    L1A --> L2[前端打包]
+    
+    L2 --> L2A[electron-builder<br/>NSIS installer]
+    L2A --> L3[集成后端可执行<br/>到 resources]
+    L3 --> L4[Windows 签名<br/>可选]
+    L4 --> M[Beta 测试与修复]
+    
+    M --> M1[内部测试]
+    M1 --> M2[客户 Beta 测试]
+    M2 --> M3[Bug 修复<br/>及反馈迭代]
+    M3 --> N{问题<br/>解决?}
+    N -->|否| M3
+    N -->|是| O[文档完善]
+    
+    O --> O1[用户手册]
+    O1 --> O2[API 文档]
+    O2 --> O3[故障排查指南]
+    O3 --> P[发布准备]
+    
+    P --> P1[版本号定确<br/>v0.1 release]
+    P1 --> P2[发布说明<br/>Release Notes]
+    P2 --> P3[上传到<br/>分发渠道]
+    P3 --> Q[正式发布]
+    
+    Q --> R[后续迭代规划]
+    R --> R1[v0.2: 表格结构化]
+    R1 --> R2[v0.3: 企业授权<br/>及功能扩展]
+    
+    style A fill:#e3f2fd
+    style B fill:#f3e5f5
+    style C fill:#fff3e0
+    style E fill:#e0f2f1
+    style J fill:#f1f8e9
+    style L fill:#fce4ec
+    style Q fill:#c8e6c9

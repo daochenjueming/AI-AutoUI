@@ -1,0 +1,69 @@
+graph TD
+    A[启动应用] --> B{已激活?}
+    B -->|否| C[激活流程]
+    C -->|离线激活| C1[导入授权文件]
+    C -->|在线激活| C2[输入激活码 + 联网验证]
+    C1 --> D{激活成功?}
+    C2 --> D
+    D -->|否| E[显示错误, 退出]
+    D -->|是| F[保存授权状态]
+    B -->|是| F
+    
+    F --> G[加载配置文件]
+    G --> H[初始化 PaddleOCR 模型]
+    H --> I[加载规则库与 LLM 配置]
+    I --> J[显示主界面]
+    
+    J --> K[用户导入图片/PDF]
+    K --> L[任务入队]
+    L --> M[OCR Worker 处理]
+    
+    M --> N[PaddleOCR 识别]
+    N --> O[版面检测<br/>Table Detection]
+    O --> P[字段抽取 - Field Extractor]
+    
+    P --> Q{规则是否<br/>命中?}
+    Q -->|是| R[返回结构化字段]
+    Q -->|否/不确定| S{LLM<br/>已启用?}
+    
+    S -->|否| R
+    S -->|是| T[调用 LLM]
+    T --> T1{本地还是<br/>远程?}
+    T1 -->|本地| T2[Ollama/WebUI]
+    T1 -->|远程| T3[OpenAI/Azure/文心等]
+    T2 --> U[获取 LLM 结果]
+    T3 --> U
+    U --> V{LLM<br/>成功?}
+    V -->|否| W[记录日志, 回退规则]
+    V -->|是| X[合并结果]
+    W --> R
+    X --> R
+    
+    R --> Y[Rule Engine 判定]
+    Y --> Z[生成 Issue 列表]
+    
+    Z --> AA[UI 展示证据]
+    AA --> AB[展示 bbox 高亮<br/>裁剪图片<br/>置信度]
+    
+    AB --> AC[用户复核]
+    AC --> AD{用户<br/>操作}
+    AD -->|接受| AE[保存结果]
+    AD -->|修改| AF[编辑字段]
+    AD -->|标记疑问| AG[标记为需复核]
+    AF --> AE
+    AG --> AE
+    
+    AE --> AH[写入 SQLite DB]
+    AH --> AI[保存审计日志]
+    AI --> AJ[可导出报告<br/>PDF/CSV/JSON]
+    AJ --> AK{继续处理?}
+    AK -->|是| K
+    AK -->|否| AL[结束]
+    
+    style A fill:#e1f5ff
+    style J fill:#c8e6c9
+    style N fill:#fff9c4
+    style T fill:#f8bbd0
+    style R fill:#b3e5fc
+    style AE fill:#c8e6c9
+    style AL fill:#ffccbc
