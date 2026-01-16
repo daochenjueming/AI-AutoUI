@@ -1,0 +1,349 @@
+"""FastAPI main application"""
+
+from fastapi import FastAPI, HTTPException, File, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+import asyncio
+from datetime import datetime
+from typing import Optional, List
+
+from app.config import settings
+from app.models import (
+    HealthResponse,
+    OCRRequest,
+    OCRResponse,
+    ExtractionRequest,
+    ExtractionResponse,
+    LLMCallRequest,
+    LLMCallResponse,
+    ActivationRequest,
+    ActivationResponse,
+)
+from utils.logger import logger
+from services.rule_engine import RuleEngine
+from services.llm.base import BaseLLMProvider
+from services.llm.openai_adapter import OpenAIAdapter
+from services.llm.ollama_adapter import OllamaAdapter
+from services.llm.azure_adapter import AzureAdapter
+from services.llm.baidu_adapter import BaiduAdapter
+
+# Initialize FastAPI application
+app = FastAPI(
+    title=settings.app_name,
+    version=settings.app_version,
+    debug=settings.debug,
+)
+
+# Add CORS middleware to allow Electron frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:*", "localhost:*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Global instances
+rule_engine: Optional[RuleEngine] = None
+llm_providers: dict[str, BaseLLMProvider] = {}
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize services on startup"""
+    global rule_engine, llm_providers
+
+    logger.info(f"Starting {settings.app_name} v{settings.app_version}")
+
+    # Initialize rule engine
+    try:
+        rule_engine = RuleEngine(settings.rules_config_path)
+        logger.info("Rule engine initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize rule engine: {e}")
+
+    # Initialize LLM providers (can be extended based on config)
+    try:
+        # This is a basic example; in production, load from llm_config.json
+        llm_config = {
+            "openai": {
+                "type": "openai",
+                "name": "OpenAI",
+                "base_url": "https://api.openai.com/v1",
+                "model": "gpt-4o",
+                "timeout_seconds": 30,
+            },
+            "ollama": {
+                "type": "local_http",
+                "name": "Ollama",
+                "base_url": "http://127.0.0.1:11434",
+                "model": "qwen2:7b",
+                "timeout_seconds": 60,
+            },
+        }
+
+        # Initialize adapters
+        llm_providers["openai"] = OpenAIAdapter(
+            "openai", "gpt-4o", llm_config["openai"]
+        )
+        llm_providers["ollama"] = OllamaAdapter(
+            "ollama", "qwen2:7b", llm_config["ollama"]
+        )
+
+        logger.info(f"Initialized {len(llm_providers)} LLM providers")
+    except Exception as e:
+        logger.warning(f"Some LLM providers may not be available: {e}")
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Cleanup on shutdown"""
+    logger.info(f"Shutting down {settings.app_name}")
+
+
+@app.get("/api/health", response_model=HealthResponse)
+async def health_check():
+    """
+    Health check endpoint
+
+    Returns application status and available services
+    """
+    services = {
+        "rule_engine": "ready" if rule_engine else "unavailable",
+        "llm_providers": f"{len(llm_providers)} available",
+    }
+
+    return HealthResponse(
+        status="healthy",
+        version=settings.app_version,
+        timestamp=datetime.now(),
+        services=services,
+    )
+
+
+@app.get("/api/version")
+async def get_version():
+    """Get application version"""
+    return {
+        "app_name": settings.app_name,
+        "version": settings.app_version,
+        "backend_host": settings.backend_host,
+        "backend_port": settings.backend_port,
+    }
+
+
+@app.get("/api/rules/stats")
+async def get_rules_stats():
+    """Get statistics about loaded rules"""
+    if not rule_engine:
+        raise HTTPException(status_code=503, detail="Rule engine not available")
+
+    return rule_engine.get_rule_stats()
+
+
+@app.post("/api/rules/reload")
+async def reload_rules():
+    """Reload rules from configuration file (hot-loading)"""
+    if not rule_engine:
+        raise HTTPException(status_code=503, detail="Rule engine not available")
+
+    success = rule_engine.reload_rules()
+    return {
+        "success": success,
+        "message": "Rules reloaded successfully" if success else "Failed to reload rules",
+    }
+
+
+@app.get("/api/llm/providers")
+async def list_llm_providers():
+    """List available LLM providers"""
+    return {
+        "providers": list(llm_providers.keys()),
+        "count": len(llm_providers),
+    }
+
+
+@app.post("/api/llm/test")
+async def test_llm_provider(provider: str):
+    """
+    Test connection to an LLM provider
+
+    Args:
+        provider: Provider name
+
+    Returns:
+        Connection test result
+    """
+    if provider not in llm_providers:
+        raise HTTPException(status_code=404, detail=f"Provider '{provider}' not found")
+
+    try:
+        llm = llm_providers[provider]
+        success = await llm.test_connection()
+        return {
+            "provider": provider,
+            "success": success,
+            "message": "Connection successful" if success else "Connection failed",
+        }
+    except Exception as e:
+        logger.error(f"LLM test error: {e}")
+        return {
+            "provider": provider,
+            "success": False,
+            "message": str(e),
+        }
+
+
+@app.post("/api/llm/call", response_model=LLMCallResponse)
+async def call_llm(request: LLMCallRequest):
+    """
+    Call LLM for text generation
+
+    Args:
+        request: LLM call request
+
+    Returns:
+        LLM response
+    """
+    provider_name = request.provider or "ollama"
+
+    if provider_name not in llm_providers:
+        raise HTTPException(status_code=404, detail=f"Provider '{provider_name}' not found")
+
+    try:
+        llm = llm_providers[provider_name]
+        response = await llm.call(
+            prompt=request.prompt,
+            max_tokens=request.max_tokens,
+            temperature=request.temperature,
+        )
+
+        return LLMCallResponse(
+            result=response.text,
+            provider=llm.name,
+            model=llm.model,
+            usage=response.usage.dict() if response.usage else None,
+            processing_time_ms=response.processing_time_ms,
+        )
+
+    except Exception as e:
+        logger.error(f"LLM call error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/extraction/evaluate")
+async def evaluate_fields(request: ExtractionRequest):
+    """
+    Evaluate extracted fields against compliance rules
+
+    Args:
+        request: Extraction request with OCR results
+
+    Returns:
+        Extracted fields and detected issues
+    """
+    if not rule_engine:
+        raise HTTPException(status_code=503, detail="Rule engine not available")
+
+    try:
+        # Convert OCR results to field dictionary (simplified version)
+        extracted_fields = {
+            "ocr_results": [r.dict() for r in request.ocr_results]
+        }
+
+        # Evaluate against rules
+        issues = rule_engine.evaluate(extracted_fields)
+
+        return {
+            "fields": extracted_fields,
+            "issues": [issue.dict() for issue in issues],
+            "issue_count": len(issues),
+        }
+
+    except Exception as e:
+        logger.error(f"Evaluation error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/activate")
+async def activate_application(request: ActivationRequest):
+    """
+    Activate the application with activation code
+
+    Args:
+        request: Activation code request
+
+    Returns:
+        Activation result
+    """
+    # TODO: Implement actual activation logic
+    # This is a placeholder for the activation system
+
+    if not request.activation_code:
+        raise HTTPException(status_code=400, detail="Activation code is required")
+
+    # Placeholder validation
+    if len(request.activation_code) < 10:
+        return ActivationResponse(
+            success=False,
+            message="Invalid activation code format",
+        )
+
+    logger.info(f"Application activated with code: {request.activation_code[:5]}...")
+
+    return ActivationResponse(
+        success=True,
+        message="Application activated successfully",
+        expires_at=None,  # No expiration in this version
+    )
+
+
+@app.get("/")
+async def root():
+    """Root endpoint"""
+    return {
+        "message": f"Welcome to {settings.app_name}",
+        "version": settings.app_version,
+        "docs": "/docs",
+        "health": "/api/health",
+    }
+
+
+# Error handlers
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request, exc):
+    """Custom HTTP exception handler"""
+    logger.error(f"HTTP error {exc.status_code}: {exc.detail}")
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": True,
+            "status_code": exc.status_code,
+            "detail": exc.detail,
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def general_exception_handler(request, exc):
+    """General exception handler"""
+    logger.error(f"Unhandled exception: {exc}")
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": True,
+            "status_code": 500,
+            "detail": "Internal server error",
+        },
+    )
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        app,
+        host=settings.backend_host,
+        port=settings.backend_port,
+        log_level=settings.log_level.lower(),
+    )

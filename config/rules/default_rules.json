@@ -1,0 +1,116 @@
+{
+  "version": "1.0",
+  "description": "Default compliance rules for food label auditing",
+  "rules": [
+    {
+      "id": "allergen_label_required",
+      "field": "allergens",
+      "type": "keyword",
+      "keywords": ["含有", "可能含有", "contains", "may contain"],
+      "severity": "critical",
+      "category": "allergen_disclosure",
+      "description": "检查过敏原标签是否清晰标注",
+      "suggestion": "确保在包装前面或背面清晰标注所有含有的过敏原",
+      "regulation_reference": "GB 7718-2011"
+    },
+    {
+      "id": "production_date_required",
+      "field": "production_date",
+      "type": "regex",
+      "pattern": "\\d{4}-\\d{2}-\\d{2}|\\d{2}/\\d{2}/\\d{4}",
+      "severity": "critical",
+      "category": "date_labeling",
+      "description": "生产日期格式检查",
+      "suggestion": "生产日期应采用标准格式 (YYYY-MM-DD 或 MM/DD/YYYY)",
+      "regulation_reference": "GB 7718-2011"
+    },
+    {
+      "id": "expiration_date_required",
+      "field": "expiration_date",
+      "type": "regex",
+      "pattern": "\\d{4}-\\d{2}-\\d{2}|\\d{2}/\\d{2}/\\d{4}",
+      "severity": "critical",
+      "category": "date_labeling",
+      "description": "失效日期格式检查",
+      "suggestion": "失效日期应采用标准格式 (YYYY-MM-DD 或 MM/DD/YYYY)",
+      "regulation_reference": "GB 7718-2011"
+    },
+    {
+      "id": "net_content_required",
+      "field": "net_content",
+      "type": "keyword",
+      "keywords": ["g", "kg", "ml", "l", "个", "件"],
+      "severity": "critical",
+      "category": "net_content",
+      "description": "净含量未清晰标注",
+      "suggestion": "产品净含量应以清晰的数字和计量单位标注",
+      "regulation_reference": "GB 7718-2011"
+    },
+    {
+      "id": "ingredient_list_required",
+      "field": "ingredients",
+      "type": "keyword",
+      "keywords": ["配料", "成份", "ingredients", "composition"],
+      "severity": "critical",
+      "category": "ingredient_disclosure",
+      "description": "配料表缺失或不清晰",
+      "suggestion": "配料表应列出所有原料成分，按含量从高到低排列",
+      "regulation_reference": "GB 7718-2011"
+    },
+    {
+      "id": "health_claim_validation",
+      "field": "claims",
+      "type": "fuzzy",
+      "pattern": ["营养", "健康", "保健", "功能", "特殊膳食"],
+      "severity": "warning",
+      "category": "health_claims",
+      "description": "检测到营养或健康声称需要验证",
+      "suggestion": "营养声称或健康声称应符合 GB 28050 标准",
+      "regulation_reference": "GB 28050-2011"
+    },
+    {
+      "id": "manufacturer_required",
+      "field": "manufacturer",
+      "type": "keyword",
+      "keywords": ["生产者", "制造商", "manufacturer", "producer"],
+      "severity": "warning",
+      "category": "manufacturer_info",
+      "description": "生产者信息缺失",
+      "suggestion": "应清晰标注生产者的名称和地址",
+      "regulation_reference": "GB 7718-2011"
+    },
+    {
+      "id": "storage_conditions_required",
+      "field": "storage_conditions",
+      "type": "keyword",
+      "keywords": ["储存", "保存", "冷冻", "冷藏", "store", "storage"],
+      "severity": "info",
+      "category": "storage_info",
+      "description": "储存条件信息建议完善",
+      "suggestion": "建议标注产品的储存温度和条件",
+      "regulation_reference": "GB 7718-2011"
+    },
+    {
+      "id": "brand_name_required",
+      "field": "brand",
+      "type": "keyword",
+      "keywords": ["品牌", "商标", "brand", "trademark"],
+      "severity": "warning",
+      "category": "brand_info",
+      "description": "品牌信息缺失",
+      "suggestion": "应清晰标注产品的品牌名称或商标",
+      "regulation_reference": "GB 7718-2011"
+    },
+    {
+      "id": "product_name_required",
+      "field": "product_name",
+      "type": "keyword",
+      "keywords": ["产品", "商品", "食品", "product", "food"],
+      "severity": "critical",
+      "category": "product_info",
+      "description": "产品名称缺失或不清晰",
+      "suggestion": "产品名称应在包装最显眼的位置清晰标注",
+      "regulation_reference": "GB 7718-2011"
+    }
+  ]
+}
