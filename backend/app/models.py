@@ -48,6 +48,14 @@ class FieldValue(BaseModel):
     confidence: float = Field(default=1.0, ge=0, le=1)
 
 
+class ExtractedField(BaseModel):
+    """Single extracted field with confidence and source"""
+    value: str
+    confidence: float = Field(default=0.5, ge=0, le=1)
+    source: str = "unknown"  # e.g., "keyword_match", "regex_match", "first_text"
+    bbox: Optional[List[List[float]]] = None  # Multiple bboxes if multi-word
+
+
 class ComplianceIssue(BaseModel):
     """Detected compliance issue"""
     issue_id: str
@@ -61,31 +69,36 @@ class ComplianceIssue(BaseModel):
 
 class ExtractedFields(BaseModel):
     """Extracted structured fields from label"""
-    product_name: Optional[FieldValue] = None
-    brand: Optional[FieldValue] = None
-    manufacturer: Optional[FieldValue] = None
-    net_content: Optional[FieldValue] = None
-    production_date: Optional[FieldValue] = None
-    expiration_date: Optional[FieldValue] = None
-    ingredients: List[FieldValue] = []
-    allergens: List[FieldValue] = []
+    product_name: Optional[ExtractedField] = None
+    brand: Optional[ExtractedField] = None
+    manufacturer: Optional[ExtractedField] = None
+    net_content: Optional[ExtractedField] = None
+    production_date: Optional[ExtractedField] = None
+    expiration_date: Optional[ExtractedField] = None
+    ingredients: Optional[List[str]] = None
+    allergens: Optional[List[str]] = None
     nutrition_table: List[Dict[str, Any]] = []
-    storage_conditions: Optional[FieldValue] = None
-    claims: List[Dict[str, str]] = []
+    storage_conditions: Optional[ExtractedField] = None
+    health_claims: Optional[List[str]] = None
+    raw_ocr_results: Optional[List[OCRResult]] = None  # For reference
 
 
 class OCRRequest(BaseModel):
     """Request to perform OCR on an image"""
     image_path: str
     use_gpu: bool = False
+    language: Optional[str] = "ch"
+    preprocess: bool = True
 
 
 class OCRResponse(BaseModel):
     """OCR recognition response"""
+    success: bool = True
     image_path: str
     ocr_results: List[OCRResult]
-    processing_time_ms: float
-    model_version: str
+    result_count: int = 0
+    image_info: Optional[Dict[str, Any]] = None
+    processing_time_ms: float = 0.0
 
 
 class ExtractionRequest(BaseModel):
@@ -97,9 +110,9 @@ class ExtractionRequest(BaseModel):
 
 class ExtractionResponse(BaseModel):
     """Field extraction response"""
-    fields: ExtractedFields
-    issues: List[ComplianceIssue]
-    processing_time_ms: float
+    success: bool = True
+    extracted_fields: ExtractedFields
+    ocr_result_count: int = 0
 
 
 class LLMCallRequest(BaseModel):

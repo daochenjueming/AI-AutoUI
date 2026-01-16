@@ -26,6 +26,8 @@ from services.llm.openai_adapter import OpenAIAdapter
 from services.llm.ollama_adapter import OllamaAdapter
 from services.llm.azure_adapter import AzureAdapter
 from services.llm.baidu_adapter import BaiduAdapter
+from services.ocr_service import get_ocr_service
+from services.field_extractor import get_field_extractor
 
 # Initialize FastAPI application
 app = FastAPI(
@@ -262,6 +264,156 @@ async def evaluate_fields(request: ExtractionRequest):
 
     except Exception as e:
         logger.error(f"Evaluation error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/ocr", response_model=OCRResponse)
+async def perform_ocr(request: OCRRequest):
+    """
+    Perform OCR on image file
+
+    Args:
+        request: OCR request with image path
+
+    Returns:
+        OCR results
+    """
+    try:
+        ocr_service = get_ocr_service(
+            use_gpu=request.use_gpu,
+            lang=request.language or "ch",
+        )
+
+        ocr_results = await ocr_service.ocr_image(
+            image_path=request.image_path,
+            preprocess=request.preprocess,
+        )
+
+        if ocr_results is None:
+            raise HTTPException(status_code=400, detail="Failed to process image")
+
+        # Get image info
+        image_info = ocr_service.get_image_info(request.image_path)
+
+        return OCRResponse(
+            success=True,
+            image_path=request.image_path,
+            ocr_results=ocr_results,
+            result_count=len(ocr_results),
+            image_info=image_info,
+            processing_time_ms=0,  # Could be tracked in OCR service
+        )
+
+    except Exception as e:
+        logger.error(f"OCR error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/extract")
+async def extract_fields(request: ExtractionRequest):
+    """
+    Extract structured fields from OCR results
+
+    Args:
+        request: Extraction request with OCR results
+
+    Returns:
+        Extracted fields
+    """
+    try:
+        if not request.ocr_results:
+            raise HTTPException(status_code=400, detail="OCR results are required")
+
+        field_extractor = get_field_extractor()
+        extracted_fields = await field_extractor.extract_fields(request.ocr_results)
+
+        return ExtractionResponse(
+            success=True,
+            extracted_fields=extracted_fields,
+            ocr_result_count=len(request.ocr_results),
+        )
+
+    except Exception as e:
+        logger.error(f"Field extraction error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/process-complete")
+async def process_complete(request: OCRRequest):
+    """
+    Complete pipeline: OCR -> Extract -> Evaluate
+
+    Args:
+        request: Image file path
+
+    Returns:
+        Full processing results including compliance issues
+    """
+    try:
+        # Step 1: OCR
+        ocr_service = get_ocr_service(
+            use_gpu=request.use_gpu,
+            lang=request.language or "ch",
+        )
+
+        ocr_results = await ocr_service.ocr_image(
+            image_path=request.image_path,
+            preprocess=request.preprocess,
+        )
+
+        if ocr_results is None:
+            raise HTTPException(status_code=400, detail="Failed to process image")
+
+        # Step 2: Extract fields
+        field_extractor = get_field_extractor()
+        extracted_fields = await field_extractor.extract_fields(ocr_results)
+
+        # Step 3: Evaluate against rules
+        issues = []
+        if rule_engine:
+            # Convert extracted fields to dict for rule evaluation
+            fields_dict = {
+                "product_name": (
+                    extracted_fields.product_name.value
+                    if extracted_fields.product_name
+                    else ""
+                ),
+                "ingredients": extracted_fields.ingredients or [],
+                "allergens": extracted_fields.allergens or [],
+                "net_content": (
+                    extracted_fields.net_content.value
+                    if extracted_fields.net_content
+                    else ""
+                ),
+                "production_date": (
+                    extracted_fields.production_date.value
+                    if extracted_fields.production_date
+                    else ""
+                ),
+                "expiration_date": (
+                    extracted_fields.expiration_date.value
+                    if extracted_fields.expiration_date
+                    else ""
+                ),
+            }
+            issues = rule_engine.evaluate(fields_dict)
+
+        return {
+            "success": True,
+            "image_path": request.image_path,
+            "ocr_result_count": len(ocr_results),
+            "extracted_fields": extracted_fields.dict(),
+            "compliance_issues": [issue.dict() for issue in issues],
+            "issue_count": len(issues),
+            "issue_severity_summary": {
+                "critical": len([i for i in issues if i.severity == "critical"]),
+                "warning": len([i for i in issues if i.severity == "warning"]),
+                "info": len([i for i in issues if i.severity == "info"]),
+            },
+        }
+
+    except Exception as e:
+        logger.error(f"Complete processing error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
